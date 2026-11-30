@@ -1,0 +1,157 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { CircularProgressbar, buildStyles } from 'react-circular-progressbar';
+import 'react-circular-progressbar/dist/styles.css';
+import { Power, Activity, Droplets, SlidersHorizontal } from 'lucide-react';
+
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
+const WS_URL  = process.env.REACT_APP_WS_URL  || 'ws://localhost:8000/ws';
+
+function App() {
+  const [state, setState] = useState({
+    ph: 7.0, adc: 0, voltaje: 0, bomba_on: false,
+    dosificando: false, estado: 'IDLE', umbral: 6.0, color_rgb: [0,255,0]
+  });
+  const [history, setHistory] = useState([]);
+  const ws = useRef(null);
+
+  useEffect(() => {
+    // Conectar WebSocket
+    ws.current = new WebSocket(WS_URL);
+    
+    ws.current.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      setState(data);
+      setHistory(prev => [...prev.slice(-59), { 
+        time: new Date().toLocaleTimeString(), 
+        ph: data.ph, 
+        umbral: data.umbral 
+      }]);
+    };
+
+    // Cargar historial inicial
+    fetch(`${API_URL}/api/history`)
+      .then(res => res.json())
+      .then(data => {
+        const formatted = data.map(d => ({ 
+          time: new Date(d.ts).toLocaleTimeString(), 
+          ph: d.ph, 
+          umbral: d.umbral 
+        }));
+        setHistory(formatted);
+      })
+      .catch(err => console.error("Error cargando historial:", err));
+
+    return () => {
+      if (ws.current) ws.current.close();
+    };
+  }, []);
+
+  const sendCommand = (tipo, valor = null) => {
+    fetch(`${API_URL}/api/command`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tipo, valor })
+    });
+  };
+
+  const phColor = `rgb(${state.color_rgb.join(',')})`;
+
+  return (
+    <div style={{ padding: '20px', fontFamily: 'Arial, sans-serif', backgroundColor: '#f4f7f6', minHeight: '100vh' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+        <h1 style={{ margin: 0, color: '#333' }}>XIDE IoT - Control de pH</h1>
+        <span style={{ padding: '5px 15px', backgroundColor: state.estado === 'IDLE' ? '#e0e0e0' : '#ffe0b2', borderRadius: '20px', fontSize: '14px', fontWeight: 'bold' }}>
+          Estado: {state.estado}
+        </span>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 3fr', gap: '20px' }}>
+        
+        {/* COLUMNA IZQUIERDA */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          
+          <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+            <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><Droplets size={20}/> pH Actual</h3>
+            <div style={{ width: '150px', margin: '0 auto' }}>
+              <CircularProgressbar 
+                value={state.ph} 
+                maxValue={14} 
+                text={`${state.ph.toFixed(2)}`} 
+                styles={buildStyles({ 
+                  textSize: '24px', 
+                  pathColor: phColor,
+                  textColor: phColor
+                })} 
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px', fontSize: '12px', color: '#666' }}>
+              <span>0 (Ácido)</span>
+              <span>14 (Alcalino)</span>
+            </div>
+          </div>
+
+          <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+            <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><SlidersHorizontal size={20}/> Umbral de Apagado</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <input 
+                type="range" min="4.5" max="7.0" step="0.1" 
+                value={state.umbral} 
+                onChange={(e) => sendCommand('umbral', parseFloat(e.target.value))}
+                style={{ flex: 1 }}
+              />
+              <span style={{ fontWeight: 'bold', fontSize: '18px', color: '#007bff' }}>{state.umbral.toFixed(1)}</span>
+            </div>
+          </div>
+
+          <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+            <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><Power size={20}/> Control Manual</h3>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button onClick={() => sendCommand('activar')} style={{ flex: 1, padding: '10px', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>ACTIVAR</button>
+              <button onClick={() => sendCommand('parar')} style={{ flex: 1, padding: '10px', backgroundColor: '#dc3545', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>PARAR</button>
+            </div>
+          </div>
+
+        </div>
+
+        {/* COLUMNA DERECHA */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          
+          <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', flex: 1 }}>
+            <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><Activity size={20}/> Historial de pH</h3>
+            <div style={{ height: '300px' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={history}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="time" tick={{fontSize: 12}} />
+                  <YAxis domain={[0, 14]} tick={{fontSize: 12}} />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="ph" stroke={phColor} strokeWidth={3} dot={false} />
+                  <Line type="monotone" dataKey="umbral" stroke="#ff7300" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
+            <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+              <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>Voltaje</p>
+              <h2 style={{ margin: 0, color: '#333' }}>{state.voltaje.toFixed(2)} V</h2>
+            </div>
+            <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+              <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>ADC</p>
+              <h2 style={{ margin: 0, color: '#333' }}>{state.adc}</h2>
+            </div>
+            <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', borderBottom: `5px solid ${state.bomba_on ? '#28a745' : '#dc3545'}`, boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+              <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>Bomba</p>
+              <h2 style={{ margin: 0, color: state.bomba_on ? '#28a745' : '#dc3545' }}>{state.bomba_on ? 'ON' : 'OFF'}</h2>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
