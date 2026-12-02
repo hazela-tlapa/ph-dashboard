@@ -54,12 +54,29 @@ function App() {
     };
   }, []);
 
-  const sendCommand = (tipo, valor = null) => {
-    fetch(`${API_URL}/api/command`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tipo, valor })
-    });
+  const sendCommand = async (tipo, valor = null) => {
+    try {
+      const res = await fetch(`${API_URL}/api/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo, valor })
+      });
+
+      if (!res.ok) {
+        let detalle = `Error ${res.status}`;
+        try {
+          const data = await res.json();
+          detalle = data.detail || detalle;
+        } catch (e) {
+          // La respuesta no traía JSON
+        }
+        console.error(`Comando "${tipo}" rechazado:`, detalle);
+        alert(`No se pudo enviar el comando: ${detalle}`);
+      }
+    } catch (err) {
+      console.error('Error de red al enviar el comando:', err);
+      alert('No se pudo conectar con el servidor.');
+    }
   };
 
   const descargarCSV = () => {
@@ -137,7 +154,7 @@ function App() {
           <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
             <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><Power size={20}/> Control Manual</h3>
             <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={() => sendCommand('activar')} style={{ flex: 1, padding: '10px', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>ACTIVAR</button>
+              <button onClick={() => sendCommand('iniciar')} style={{ flex: 1, padding: '10px', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>ACTIVAR</button>
               <button onClick={() => sendCommand('parar')} style={{ flex: 1, padding: '10px', backgroundColor: '#dc3545', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}>PARAR</button>
             </div>
           </div>
