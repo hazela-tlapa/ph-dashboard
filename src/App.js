@@ -21,11 +21,21 @@ function App() {
     
     ws.current.onmessage = (event) => {
       const data = JSON.parse(event.data);
-      setState(data);
+      
+      // Protección extra: si el backend envía nulos, los convertimos a 0
+      const cleanData = {
+        ...data,
+        ph: data.ph || 0,
+        umbral: data.umbral || 0,
+        voltaje: data.voltaje || 0,
+        adc: data.adc || 0,
+      };
+
+      setState(cleanData);
       setHistory(prev => [...prev.slice(-59), { 
         time: new Date().toLocaleTimeString(), 
-        ph: data.ph, 
-        umbral: data.umbral 
+        ph: cleanData.ph, 
+        umbral: cleanData.umbral 
       }]);
     };
 
@@ -35,8 +45,8 @@ function App() {
       .then(data => {
         const formatted = data.map(d => ({ 
           time: new Date(d.ts).toLocaleTimeString(), 
-          ph: d.ph, 
-          umbral: d.umbral 
+          ph: d.ph || 0, 
+          umbral: d.umbral || 0 
         }));
         setHistory(formatted);
       })
@@ -74,7 +84,9 @@ function App() {
     document.body.removeChild(link);
   };
 
-  const phColor = `rgb(${state.color_rgb.join(',')})`;
+  // Protección para el color
+  const safeColor = state.color_rgb && state.color_rgb.length === 3 ? state.color_rgb : [0, 255, 0];
+  const phColor = `rgb(${safeColor.join(',')})`;
 
   return (
     <div style={{ padding: '20px', fontFamily: 'Arial, sans-serif', backgroundColor: '#f4f7f6', minHeight: '100vh' }}>
@@ -97,7 +109,7 @@ function App() {
               <CircularProgressbar 
                 value={state.ph} 
                 maxValue={14} 
-                text={`${state.ph.toFixed(2)}`} 
+                text={`${(state.ph || 0).toFixed(2)}`} 
                 styles={buildStyles({ 
                   textSize: '24px', 
                   pathColor: phColor,
@@ -117,11 +129,11 @@ function App() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <input 
                 type="range" min="4.5" max="7.0" step="0.1" 
-                value={state.umbral} 
+                value={state.umbral || 6.0} 
                 onChange={(e) => sendCommand('umbral', parseFloat(e.target.value))}
                 style={{ flex: 1 }}
               />
-              <span style={{ fontWeight: 'bold', fontSize: '18px', color: '#007bff' }}>{state.umbral.toFixed(1)}</span>
+              <span style={{ fontWeight: 'bold', fontSize: '18px', color: '#007bff' }}>{(state.umbral || 0).toFixed(1)}</span>
             </div>
             <p style={{ fontSize: '12px', color: '#888', marginTop: '10px' }}>La bomba se detendrá al alcanzar este pH.</p>
           </div>
@@ -174,11 +186,11 @@ function App() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
             <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
               <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>Voltaje</p>
-              <h2 style={{ margin: 0, color: '#333' }}>{state.voltaje.toFixed(2)} V</h2>
+              <h2 style={{ margin: 0, color: '#333' }}>{(state.voltaje || 0).toFixed(2)} V</h2>
             </div>
             <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
               <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>ADC</p>
-              <h2 style={{ margin: 0, color: '#333' }}>{state.adc}</h2>
+              <h2 style={{ margin: 0, color: '#333' }}>{state.adc || 0}</h2>
             </div>
             <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', borderBottom: `5px solid ${state.bomba_on ? '#28a745' : '#dc3545'}`, boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
               <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>Bomba</p>
