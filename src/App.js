@@ -16,13 +16,11 @@ function App() {
   const ws = useRef(null);
 
   useEffect(() => {
-    // Conectar WebSocket
     ws.current = new WebSocket(WS_URL);
     
     ws.current.onmessage = (event) => {
       const data = JSON.parse(event.data);
       
-      // Protección extra: si el backend envía nulos, los convertimos a 0
       const cleanData = {
         ...data,
         ph: data.ph || 0,
@@ -39,7 +37,6 @@ function App() {
       }]);
     };
 
-    // Cargar historial inicial desde el backend
     fetch(`${API_URL}/api/history`)
       .then(res => res.json())
       .then(data => {
@@ -69,7 +66,7 @@ function App() {
     if (history.length === 0) return alert("No hay datos para descargar aún.");
 
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Hora,pH,Umbral\n"; // Encabezados
+    csvContent += "Hora,pH,Umbral\n";
 
     history.forEach((row) => {
       csvContent += `${row.time},${row.ph},${row.umbral}\n`;
@@ -84,7 +81,6 @@ function App() {
     document.body.removeChild(link);
   };
 
-  // Protección para el color
   const safeColor = state.color_rgb && state.color_rgb.length === 3 ? state.color_rgb : [0, 255, 0];
   const phColor = `rgb(${safeColor.join(',')})`;
 
@@ -102,7 +98,6 @@ function App() {
         {/* COLUMNA IZQUIERDA */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
-          {/* Medidor de pH */}
           <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
             <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><Droplets size={20}/> pH Actual</h3>
             <div style={{ width: '150px', margin: '0 auto' }}>
@@ -123,14 +118,15 @@ function App() {
             </div>
           </div>
 
-          {/* Control de Umbral */}
           <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
             <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><SlidersHorizontal size={20}/> Umbral de Apagado</h3>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <input 
                 type="range" min="4.5" max="7.0" step="0.1" 
                 value={state.umbral || 6.0} 
-                onChange={(e) => sendCommand('umbral', parseFloat(e.target.value))}
+                onChange={(e) => setState({...state, umbral: parseFloat(e.target.value)})}
+                onMouseUp={(e) => sendCommand('umbral', parseFloat(e.target.value))}
+                onTouchEnd={(e) => sendCommand('umbral', parseFloat(e.target.value))}
                 style={{ flex: 1 }}
               />
               <span style={{ fontWeight: 'bold', fontSize: '18px', color: '#007bff' }}>{(state.umbral || 0).toFixed(1)}</span>
@@ -138,7 +134,6 @@ function App() {
             <p style={{ fontSize: '12px', color: '#888', marginTop: '10px' }}>La bomba se detendrá al alcanzar este pH.</p>
           </div>
 
-          {/* Botones de Control */}
           <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
             <h3 style={{ margin: '0 0 15px 0', display: 'flex', alignItems: 'center', gap: '8px' }}><Power size={20}/> Control Manual</h3>
             <div style={{ display: 'flex', gap: '10px' }}>
@@ -152,10 +147,7 @@ function App() {
         {/* COLUMNA DERECHA */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           
-          {/* Gráfica de Historial */}
           <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', flex: 1 }}>
-            
-            {/* Encabezado de la gráfica con Botón CSV */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
               <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Activity size={20}/> Historial de pH
@@ -182,7 +174,6 @@ function App() {
             </div>
           </div>
 
-          {/* Tarjetas de Datos Rápidos */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '20px' }}>
             <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '15px', textAlign: 'center', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
               <p style={{ margin: '0 0 5px 0', color: '#666', fontSize: '14px' }}>Voltaje</p>
